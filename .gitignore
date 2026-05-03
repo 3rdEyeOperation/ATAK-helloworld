@@ -24,5 +24,6 @@ out/
 .DS_Store
 Thumbs.db
 
-# ATAK SDK files — download separately from tak.gov or atak-civ release
-app/libs/atak-civ/
+# ATAK SDK JAR files (download separately from tak.gov / ATAK-SDK repo)
+app/libs/*.aar
+app/libs/*.jar

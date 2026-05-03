@@ -4,14 +4,14 @@
 
 ATAK-helloworld is the official ATAK Hello World plugin, derived from the
 [ATAK-SDK helloworld sample](https://github.com/3rdEyeOperation/ATAK-SDK/tree/main/samples/helloworld).
-It demonstrates all major plugin extension points: lifecycle, map component,
-drop-down receiver, map overlay, OpenGL layers, AIDL service, notifications,
-speech-to-text, heatmap, routes, recyclerview, content provider, and more.
 
-The build system follows the pattern established in
-[TAK-UV-PRO](https://github.com/3rdEyeOperation/TAK-UV-PRO):
-buildscript in root `build.gradle`, `apply plugin` style in `app/build.gradle`,
-and Linux-focused toolchain documentation.
+Build system follows the pattern established in
+[ATAK-BallisticCalc](https://github.com/3rdEyeOperation/ATAK-BallisticCalc):
+buildscript inside `app/build.gradle`, `plugins{}/apply{}` style, shell scripts in
+`scripts/`, deployment guide in `docs/DEPLOY.md`, and GitHub Actions in `.github/workflows/`.
+
+Linux build guidance is drawn from
+[TAK-UV-PRO](https://github.com/3rdEyeOperation/TAK-UV-PRO).
 
 ---
 
@@ -24,28 +24,29 @@ and Linux-focused toolchain documentation.
 | ATAK-CIV SDK | 5.7.0 | Proprietary — see *ATAK SDK* section below |
 | Git | any | Used by `gradle/typst.gradle` for version naming |
 
-> **Note:** Gradle 8.13 is downloaded automatically by the wrapper on first run — no separate Gradle install needed.
+> Gradle 8.13 is downloaded automatically by the wrapper on first run — no separate Gradle install needed.
 
 ---
 
-## ATAK SDK
+## ATAK SDK file layout
 
-The ATAK-CIV SDK is **not** included in this repo (gitignored). It must be
-provided externally. Place these four files into `app/libs/atak-civ/`:
+The ATAK-CIV SDK is **not** included in this repo (gitignored as `app/libs/*.jar`).
+Obtain from [ATAK-SDK](https://github.com/3rdEyeOperation/ATAK-SDK) or [tak.gov](https://tak.gov).
 
 ```
-app/libs/atak-civ/
-├── main.jar                           # ATAK public API JAR
-├── atak-gradle-takdev.jar             # ATAK Gradle build plugin
-├── android_keystore                   # Demo signing keystore (well-known credentials)
-└── proguard-civ-release-mapping.txt   # Optional: ProGuard apply-mapping (for release builds)
+app/libs/
+├── main.jar                    ← ATAK SDK classes (compileOnly in build)
+└── atak-gradle-takdev.jar      ← ATAK Gradle build plugin
+
+app/libs/atak-civ/              ← create this directory manually
+└── android_keystore            ← TAK community signing keystore (local dev)
 ```
 
-Obtain the SDK from the [ATAK-CIV GitHub releases](https://github.com/TAK-Product-Center/atak-civ/releases)
-or from [tak.gov](https://tak.gov).
+For CI, the JARs are decoded from repository secrets to `app/libs/` and the keystore to
+`app/build/android_keystore`. See `docs/DEPLOY.md §3` and `.github/workflows/`.
 
-> **The keystore credentials are well-known public values (`tnttnt` / `wintec_mapping`).**
-> They are safe for debug/dev builds but not for commercial distribution.
+> **Keystore credentials (community standard, not secret):**
+> Key alias: `wintec_mapping` / Password: `tnttnt`
 
 ---
 
@@ -53,29 +54,22 @@ or from [tak.gov](https://tak.gov).
 
 ### `local.properties` (required)
 
-Create this file at the repo root before building:
-
 ```
 sdk.dir=/opt/android-sdk
 ```
 
-Replace the path with your Android SDK location.
-
-### `gradle.properties` (committed — safe defaults)
-
-The committed `gradle.properties` has shared flags. If Gradle does not
-automatically pick up JDK 17, add the JDK path:
+### JDK 17 path (if not auto-detected)
 
 ```bash
 # Linux (OpenJDK / Temurin):
 echo "org.gradle.java.home=/usr/lib/jvm/temurin-17-jdk-amd64" >> gradle.properties
 ```
 
-See `gradle.properties.example` for all platforms.
+See `gradle.properties.example` for macOS and Windows paths.
 
 ---
 
-## Environment variables for Gradle commands
+## Environment variables
 
 ```bash
 export ANDROID_HOME=/opt/android-sdk
@@ -83,39 +77,31 @@ export ANDROID_SDK_ROOT=/opt/android-sdk
 export JAVA_HOME=/usr/lib/jvm/temurin-17-jdk-amd64
 ```
 
-Set these before running any `./gradlew` command, or add them to your shell profile.
-
 ---
 
 ## Build
 
 ```bash
-# Fast local build — civDebug only (skips mil/gov/release variants)
-./gradlew assembleCivDebug -PlocalDev=true
-
-# Full debug build (all flavours)
+# Fast local debug build
 ./gradlew assembleCivDebug
 
-# Release (minified, ProGuard/R8) build
-./gradlew assembleCivRelease
+# Using helper script (validates prerequisites, supports --install / --flavor)
+./scripts/build-sideload.sh
+./scripts/build-sideload.sh --install          # build + ADB install
+./scripts/build-sideload.sh --flavor mil       # MIL flavour
+./scripts/build-sideload.sh --clean --install  # clean + build + install
+
+# Release (R8/ProGuard, TAK Marketplace)
+./scripts/build-release.sh
+./scripts/build-release.sh --clean
+./scripts/build-release.sh --skip-tests
 ```
 
-**APK output location:**
+**APK output locations:**
 ```
 app/build/outputs/apk/civ/debug/ATAK-Plugin-ATAK-helloworld-*.apk
 app/build/outputs/apk/civ/release/ATAK-Plugin-ATAK-helloworld-*-civ-release.apk
 ```
-
-### ProGuard apply-mapping for release builds
-
-The `app/proguard-gradle.txt` uses `-applymapping <atak.proguard.mapping>`.
-
-`build.gradle` sets this automatically:
-1. Uses `app/libs/atak-civ/proguard-civ-release-mapping.txt` if present (official ATAK mapping).
-2. Falls back to `tools/empty-atak-applymapping.txt` (empty placeholder) so the build completes.
-
-The empty placeholder is suitable for development/CI smoke tests. For a
-production-quality release, obtain the official mapping from the ATAK SDK.
 
 ---
 
@@ -129,84 +115,64 @@ production-quality release, obtain the official mapping from the ATAK SDK.
 
 ## Tests
 
-There are no unit or instrumentation tests in this repo currently.
-The only automated checks are lint and the Gradle build itself.
+```bash
+./gradlew test
+```
 
 ---
 
 ## Install on device
 
 ```bash
-adb install -r app/build/outputs/apk/civ/debug/ATAK-Plugin-ATAK-helloworld-*.apk
+APK=$(find app/build/outputs/apk/civ/debug -name '*.apk' | head -1)
+adb install -r "$APK"
 ```
 
-Then open ATAK → Menu → Tools → **Hello World**.
+Or via ATAK → Menu → Settings → Manage Plugins → **+**.
 
 ---
 
 ## Device debugging (ADB)
 
-List connected devices:
-
 ```bash
+# List connected devices
 adb devices
-```
 
-Target one device when multiple are connected (`-s SERIAL`):
+# Target a specific device
+adb -s SERIAL install -r "$APK"
 
-```bash
-adb -s SERIAL install -r app/build/outputs/apk/civ/debug/ATAK-Plugin-ATAK-helloworld-*.apk
-```
-
-Restart ATAK only:
-
-```bash
-adb -s SERIAL shell am force-stop com.atakmap.app.civ
-adb -s SERIAL shell monkey -p com.atakmap.app.civ 1
+# Restart ATAK
+adb shell am force-stop com.atakmap.app.civ
+adb shell monkey -p com.atakmap.app.civ 1
 ```
 
 ---
 
 ## Plugin debugging (Android Studio)
 
-Plugins run **inside the ATAK process** — not as a separate app.
+Plugins run **inside the ATAK process**.
 
-1. Install the debug plugin APK and start ATAK on the device.
-2. In Android Studio: **Run → Attach Debugger to Android Process**.
-3. Select the ATAK process: **`com.atakmap.app.civ`**.
-4. Enable **Show all processes** if ATAK doesn't appear.
-5. Set debugger type to **Java** if attach appears to do nothing.
-
----
-
-## Logcat (plugin debugging)
-
-```bash
-adb -s SERIAL logcat -v time "*:S" HelloWorldMapComponent:D HelloWorldDropDownReceiver:D
-```
+1. Install debug APK and start ATAK on device.
+2. Android Studio: **Run → Attach Debugger to Android Process**.
+3. Select **`com.atakmap.app.civ`** (enable *Show all processes* if not visible).
+4. Set debugger type to **Java**.
 
 ---
 
-## Full wipe (ATAK + plugin data reset)
+## Logcat
 
 ```bash
-adb -s SERIAL shell am force-stop com.atakmap.app.civ
-adb -s SERIAL shell pm clear --user 0 com.atakmap.app.civ
-adb -s SERIAL shell rm -rf /sdcard/Android/data/com.atakmap.app.civ
-adb -s SERIAL shell rm -rf /sdcard/ATAK
-# Clear plugin sandbox only:
-adb -s SERIAL shell pm clear --user 0 com.atakmap.android.helloworld.plugin
+adb logcat -v time "*:S" HelloWorldMapComponent:D HelloWorldDropDownReceiver:D
 ```
 
 ---
 
 ## Notes
 
-- Gradle 8.13 is downloaded by the wrapper on first run — no manual install needed.
-- JDK 17 is required by Android Gradle Plugin 8.8.2; JDK 21+ will fail the build.
-  Point Gradle at JDK 17 via `org.gradle.java.home` in `gradle.properties` or via `JAVA_HOME`.
-- `local.properties` is gitignored. `gradle.properties` is tracked with non-secret defaults.
-- The ATAK keystore (`android_keystore`) uses well-known credentials (`tnttnt`/`wintec_mapping`) —
-  safe for debug/dev, not for production releases.
-- The ATAK plugin namespace is `com.atakmap.android.helloworld.plugin`.
-  The plugin entry point is `HelloWorldLifecycle` in that package.
+- JDK 17 is required; JDK 21+ fails with AGP 8.8.2.
+- `local.properties` is gitignored. `gradle.properties` is tracked with safe defaults.
+- `app/libs/*.jar` is gitignored — place SDK JARs there but don't commit them.
+- `app/libs/atak-civ/android_keystore` is NOT a JAR — it can be committed if desired.
+- The plugin namespace is `com.atakmap.android.helloworld.plugin`.
+- The plugin entry point is `HelloWorldLifecycle` in that package.
+- Full deployment guide: `docs/DEPLOY.md`.
