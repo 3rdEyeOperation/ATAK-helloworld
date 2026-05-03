@@ -1,0 +1,29 @@
+# Gradle
+.gradle/
+build/
+**/build/
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+*.iws
+*.ipr
+local.properties
+
+# Generated files
+bin/
+gen/
+out/
+
+# Signing keys — never commit these
+*.jks
+*.keystore
+*.p12
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# ATAK SDK JAR files (download separately from tak.gov / ATAK-SDK repo)
+app/libs/*.aar
+app/libs/*.jar
