@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="GoogleAppIndexingWarning">
 
     <!-- allows for the app to run the notification service -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
@@ -19,6 +20,8 @@
         android:theme="@style/AppTheme" >
         <meta-data android:name="plugin-api" android:value="${atakApiVersion}"/>
         <meta-data android:name="app_desc" android:value="@string/app_desc"/>
+        <meta-data android:name="author" android:value="3rdEyeOperation"/>
+        <meta-data android:name="company" android:value="3rdEyeOperation"/>
 
 
   
